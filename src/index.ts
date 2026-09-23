@@ -2,6 +2,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { INSPECT_TOOL, InspectionParameters, inspectObservations, inspectionContent, loadObservations } from "./inspection.ts";
 import { SCORE_TOOL, ScoreParameters, loadScoreInput, scoreOptions, type ScoringResult } from "./scoring.ts";
+import { DIAGNOSE_TOOL, DiagnosisParameters, diagnosisContent, loadDiagnosis, runDiagnosis } from "./diagnosis.ts";
 import {
   DEFAULTS, SEARCH_TOOL, QUERY_LIMIT, loadConfig, loadDocuments, renderDocuments, selectCandidates,
   type Config,
@@ -9,8 +10,8 @@ import {
 
 const AUTH_PROVIDER = "typesafe";
 interface Diagnostics {
-  reason: ScoringResult["reason"];
-  operation?: "search" | "score" | "inspect";
+  reason: ScoringResult["reason"] | "needs_evidence";
+  operation?: "search" | "score" | "inspect" | "diagnose";
   evaluated?: number;
   selected?: number;
   skipped?: number;
@@ -58,6 +59,40 @@ export default function sieve(pi: ExtensionAPI): void {
         catch { diagnostics = { reason: "invalid_config" }; }
         ctx.ui.notify(JSON.stringify({ enabled, ...diagnostics }), "info");
       } else ctx.ui.notify("Usage: /sieve status|on|off", "warning");
+    },
+  });
+
+  pi.registerTool({
+    name: DIAGNOSE_TOOL, label: "Sieve Diagnose",
+    description: "Complete an approved evidence diagnosis, including up to two followup reads for insufficient evidence, in one call. Source names .pi/sieve/diagnostics/<source>.json: {initial,followups}, referencing approved observation batches with the same objective and stable item IDs. Returns resolved labels and unresolved evidence. Reads files only; does not repair systems, run commands, or prove global task completion.",
+    promptGuidelines: ["Use sieve_diagnose for an existing diagnostic plan produced by the project. It obtains initial observations and only evaluates unresolved IDs in later batches. Do not pre-read or copy evidence just to invoke it. Use resolved labels directly; investigate pending items or service failures without redoing completed items. Full evaluated observation text is sent to TypeSafe. Only upload-approved files may be referenced."],
+    parameters: DiagnosisParameters,
+    async execute(_id, { source }, signal, _update, ctx) {
+      const request = new AbortController();
+      requests.add(request);
+      const combined = AbortSignal.any([request.signal, ...(signal ? [signal] : []), ...(ctx.signal ? [ctx.signal] : [])]);
+      const failure = (reason: Diagnostics["reason"]) => {
+        if (!combined.aborted) diagnostics = { operation: "diagnose", reason };
+        return { content: [{ type: "text" as const, text: JSON.stringify({ status: combined.aborted ? "cancelled" : "needs_attention", reason }) }], details: { operation: "diagnose", reason } };
+      };
+      try {
+        combined.throwIfAborted();
+        if (!ctx.isProjectTrusted()) return failure("untrusted_project");
+        let config: Config;
+        try { config = await loadConfig(ctx.cwd); } catch { return failure("invalid_config"); }
+        config.enabled = enabledOverride ?? config.enabled;
+        const read = await loadDiagnosis(ctx.cwd, source);
+        if (!read) return failure("invalid_input");
+        let key: string | undefined;
+        if (config.enabled) try { key = await ctx.modelRegistry.getApiKeyForProvider(AUTH_PROVIDER); } catch { /* Return remaining evidence without invented labels. */ }
+        const result = await runDiagnosis(read, (batch, abort) => inspectObservations(batch, "evidence", config, key, abort), combined);
+        combined.throwIfAborted();
+        const knownUsage = (key: "inputTokens" | "outputTokens") => result.calls.length && result.calls.every(call => call[key] !== null) ? result.calls.reduce((sum, call) => sum + call[key]!, 0) : null;
+        diagnostics = { operation: "diagnose", reason: result.reason, evaluated: result.resolved.length, elapsedMs: result.calls.reduce((sum, call) => sum + call.elapsedMs, 0),
+          model: result.calls.at(-1)?.model ?? null, inputTokens: knownUsage("inputTokens"), outputTokens: knownUsage("outputTokens") };
+        return { content: [{ type: "text" as const, text: JSON.stringify(diagnosisContent(result)) }], details: { ...diagnostics, calls: result.calls } };
+      } catch { return failure(combined.aborted ? "cancelled" : "service_error"); }
+      finally { requests.delete(request); }
     },
   });
 

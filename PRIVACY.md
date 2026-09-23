@@ -2,7 +2,7 @@
 
 ## What Jev receives
 
-Only an explicit `sieve_inspect`, `sieve_search`, or `sieve_score` tool call in a trusted project can make a Jev
+Only an explicit `sieve_diagnose`, `sieve_inspect`, `sieve_search`, or `sieve_score` tool call in a trusted project can make a Jev
 request. When Jev is enabled and Pi can resolve a TypeSafe credential, the request
 to `https://api.typesafe.ai/v1/systemone` contains, for retrieval:
 
@@ -26,6 +26,13 @@ item IDs, and filesystem paths are not added to the payload. Text fields themsel
 can contain private information: review them before making the batch available.
 Do not place credentials or raw private logs here. Sieve does not redact this text.
 Malformed, linked, or oversized inputs are rejected instead of partially uploaded.
+
+Diagnosis reads an explicitly named `.pi/sieve/diagnostics/<source>.json` plan.
+It uploads the initial approved observation batch, then only unresolved IDs from
+up to two named followup batches. The plan and paths are not uploaded. Resolved
+labels and remaining evidence follow normal Pi session storage; per-call usage
+and sanitized failure reasons remain in tool details. It creates no conversation
+cache, executes no shell commands, and does not modify these files.
 
 The key is sent only in the Authorization header. Redirects are rejected. There
 is no alternate endpoint, telemetry destination, or automatic retry.

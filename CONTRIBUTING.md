@@ -9,9 +9,10 @@ Use Node 22.19+ and the Pi 0.86.1 SDK pinned in the lockfile.
 | --- | --- |
 | `README.md` | Installation, credentials, configuration, and daily use |
 | `PRIVACY.md` | Data sent to providers, local storage, and distribution boundaries |
-| `src/index.ts` | Provider registration, the three tools, cancellation, and diagnostics |
+| `src/index.ts` | Provider registration, the four tools, cancellation, and diagnostics |
 | `src/jev.ts` | Bounded requests, deadlines, response parsing, and sanitized failures |
 | `src/inspection.ts` | Approved observation batches and typed outcome/evidence judgments |
+| `src/diagnosis.ts` | Bounded evidence diagnosis and unresolved-item followup reads |
 | `src/scoring.ts` | Inline/profile validation, candidate scoring, and selected-option output |
 | `src/selection.ts` | Config parsing, Markdown loading, retrieval ranking, and budgets |
 | `examples/` | Fictional reference files, default config, and evaluation cases |

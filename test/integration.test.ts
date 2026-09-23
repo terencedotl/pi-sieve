@@ -53,7 +53,7 @@ async function setup(t: TestContext, trusted = true, restrictBeforeSieve = false
   const modelRuntime = await ModelRuntime.create({ authPath, modelsPath: null, modelsStorePath: join(agentDir, "models-cache.json"), refreshOnCreate: false });
   const { session } = await createAgentSession({ cwd, agentDir, modelRuntime, model: faux.getModel(),
     resourceLoader, settingsManager, sessionManager: SessionManager.inMemory(cwd),
-    tools: ["read", "sieve_search", "payment_lookup", "weather", ...(scoring ? ["sieve_score"] : []), ...(inspection ? ["sieve_inspect"] : [])], thinkingLevel: "off" });
+    tools: ["read", "sieve_search", "payment_lookup", "weather", ...(scoring ? ["sieve_score"] : []), ...(inspection ? ["sieve_inspect", "sieve_diagnose"] : [])], thinkingLevel: "off" });
   const errors: string[] = [];
   session.subscribe((event) => {
     if (event.type === "message_end" && event.message.role === "assistant" && event.message.stopReason === "error") {
@@ -66,7 +66,7 @@ async function setup(t: TestContext, trusted = true, restrictBeforeSieve = false
     await resourceLoader.reload();
     const result = await createAgentSession({ cwd, agentDir, modelRuntime, resourceLoader, settingsManager,
       sessionManager, sessionStartEvent, model: faux.getModel(), thinkingLevel: "off",
-      tools: ["read", "sieve_search", "payment_lookup", "weather", ...(scoring ? ["sieve_score"] : []), ...(inspection ? ["sieve_inspect"] : [])] });
+      tools: ["read", "sieve_search", "payment_lookup", "weather", ...(scoring ? ["sieve_score"] : []), ...(inspection ? ["sieve_inspect", "sieve_diagnose"] : [])] });
     await result.session.bindExtensions({ onError: (error) => errors.push(error.error) });
     result.session.subscribe((event) => {
       if (event.type === "message_end" && event.message.role === "assistant" && event.message.stopReason === "error") {
@@ -153,6 +153,37 @@ test("inspection uses one request inside a stable tool call, survives session ch
   fixture.faux.setResponses([fauxAssistantMessage(fauxToolCall("sieve_inspect", { source: "sample", mode: "outcome" }), { stopReason: "toolUse" }), fauxAssistantMessage("Finished.")]);
   await fixture.session.prompt("Inspect sample");
   assert.equal(calls, 3);
+});
+
+test("diagnosis performs followups inside one real Pi tool call and off returns pending evidence", async t => {
+  const fixture = await setup(t, true, false, false, true);
+  for (const dir of ["diagnostics", "observations"]) await mkdir(join(fixture.cwd, ".pi/sieve", dir), { recursive: true });
+  await writeFile(join(fixture.cwd, ".pi/sieve/diagnostics/queue.json"), JSON.stringify({ initial: "initial", followups: ["followup"] }));
+  for (const source of ["initial", "followup"]) await writeFile(join(fixture.cwd, ".pi/sieve/observations", source + ".json"), JSON.stringify({ objective: "The worker repeats permanent failures.", observations: [{ id: "a", text: source === "initial" ? "Evidence missing." : "Confirmed dispatch trace." }] }));
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async (_url: unknown, init: RequestInit) => {
+    calls++;
+    assert(!String(init.body).includes(fixture.cwd));
+    const label = String(init.body).includes("Evidence missing") ? "insufficient" : "supports";
+    return Response.json({ model: "jev-1.13.0", answers: { q0: { type: "choice", choice: label, confidence: 1, probabilities: Object.fromEntries(Object.keys(INSPECTION_CRITERIA.evidence).map(key => [key, key === label ? 1 : 0])) } } });
+  });
+  for (const enabled of [true, false]) {
+    await fixture.session.prompt(enabled ? "/sieve on" : "/sieve off");
+    let prefix: unknown[] = [], definitions: unknown;
+    fixture.faux.setResponses([
+      context => { prefix = structuredClone(context.messages); definitions = getCurrentTools(context.messages); return fauxAssistantMessage(fauxToolCall("sieve_diagnose", { source: "queue" }), { stopReason: "toolUse" }); },
+      context => {
+        assert.deepEqual(context.messages.slice(0, prefix.length), prefix);
+        assert.deepEqual(getCurrentTools(context.messages), definitions);
+        const last = JSON.stringify(context.messages.at(-1));
+        assert(last.includes(enabled ? "completed" : "disabled"));
+        assert.equal(last.includes("Evidence missing"), !enabled);
+        return fauxAssistantMessage("Finished.");
+      },
+    ]);
+    await fixture.session.prompt("Diagnose queue.");
+  }
+  assert.equal(calls, 2);
 });
 
 test("native TypeSafe login persists, overrides the environment, survives reload, and logs out", async (t) => {

@@ -3,7 +3,9 @@
 Pi Sieve is a Pi extension that delegates on-demand semantic judgments to Jev:
 classify operation outcomes, assess evidence for a hypothesis, retrieve project
 memories and guides, or select a candidate action. The main model calls Sieve when
-needed and receives typed judgments or relevant reference material. Sieve does not
+needed and receives typed judgments or relevant reference material. A bounded
+evidence diagnosis can read approved followup batches for unresolved items inside
+one tool call. Sieve does not
 automatically review every command or execute selected actions itself.
 
 **Compatibility:** Pi **0.86.1** (`>=0.86.1 <0.87.0`), Node **22.19+**.
@@ -48,8 +50,8 @@ Enter these commands **inside Pi**:
 
 | Command | Effect |
 | --- | --- |
-| `/sieve on` | Enable Jev for inspection, retrieval, and candidate selection. |
-| `/sieve off` | Stop Jev calls: inspection returns raw observations, retrieval uses local keywords, and scoring returns no selection. |
+| `/sieve on` | Enable Jev for diagnosis, inspection, retrieval, and candidate selection. |
+| `/sieve off` | Stop Jev calls: diagnosis returns pending evidence, inspection returns raw observations, retrieval uses local keywords, and scoring returns no selection. |
 | `/sieve status` | Show enabled state and the latest operation, reason, counts, duration, model, and reported token usage. |
 | `/reload` | Reload installed extensions after an installation or update. |
 | `/login typesafe` | Configure the TypeSafe API key through Pi. |
@@ -60,6 +62,7 @@ them using the examples below:
 | Tool | Input | Result |
 | --- | --- | --- |
 | `sieve_inspect` | `source` and `mode` (`outcome` or `evidence`) | Per-observation judgments, or raw observations on fallback. |
+| `sieve_diagnose` | `source` | Resolve an evidence batch with up to two approved followup batches; return completed judgments and pending evidence. |
 | `sieve_search` | `query` | Relevant memory and guide bodies, with source paths. |
 | `sieve_score` | `context`, `question`, `criteria`, `options`; or `context` and `profile` | One selected option, or no selection when unavailable. |
 
@@ -75,6 +78,43 @@ in a terminal in that project, then paste the indicated prompt into Pi.
 In real workflows, an existing tool should produce the approved observation batch.
 Do not make the main model read and recopy material solely to invoke Sieve. Exact
 status fields, exit codes, and arithmetic should be handled with local code.
+
+### Complete a bounded evidence diagnosis
+
+This read-only workflow combines classification and followup evidence reads in
+one call. An existing collector should produce the batches and plan. Followup
+batches must use the same objective and stable item IDs. Only unresolved IDs are
+sent to Jev again, across at most three batches. No shell commands are executed.
+
+Create a fictional example in a scratch project:
+
+```sh
+mkdir -p .pi/sieve/observations .pi/sieve/diagnostics
+cat > .pi/sieve/observations/queue-initial.json <<'JSON'
+{"objective":"The active worker dispatches a request again after a permanent rejection.","observations":[{"id":"queue-a","text":"Two alerts mention one rejected request. Dispatch identifiers are missing; the collector sometimes duplicates alerts."}]}
+JSON
+cat > .pi/sieve/observations/queue-trace.json <<'JSON'
+{"objective":"The active worker dispatches a request again after a permanent rejection.","observations":[{"id":"queue-a","text":"The authoritative transport ledger records two distinct sends of the same request. The second send occurs after the first returned a permanent rejection."}]}
+JSON
+cat > .pi/sieve/diagnostics/queue-demo.json <<'JSON'
+{"initial":"queue-initial","followups":["queue-trace"]}
+JSON
+```
+
+Then ask Pi:
+
+```text
+Call sieve_diagnose with source "queue-demo". Use its resolved judgments directly
+and report pending evidence. Do not pre-read the observation files.
+```
+
+The result contains `status`, `reason`, `objective`, `resolved`, `pending`, and
+`rounds`. Labels are probabilistic. `completed` means no item remains insufficient
+under those judgments, not independently verified system correctness. On failure,
+completed judgments remain and only pending evidence is returned. Cancellation
+suppresses stale judgments and evidence. With Jev off, the initial batch is pending
+for caller interpretation. Each request uses the configured deadline (1.5 seconds
+by default), without retries. Original files remain available for verification.
 
 ### Classify operation outcomes
 

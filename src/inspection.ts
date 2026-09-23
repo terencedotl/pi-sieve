@@ -52,26 +52,30 @@ export interface InspectionResult {
   outputTokens: number | null;
 }
 
-function validBatch(input: unknown): input is ObservationBatch {
+export function validBatch(input: unknown): input is ObservationBatch {
   return Value.Check(ObservationBatch, input) && !!input.objective.trim() &&
     input.observations.every(item => !!item.text.trim()) &&
     new Set(input.observations.map(item => item.id)).size === input.observations.length;
 }
 
-export async function loadObservations(cwd: string, source: string): Promise<ObservationBatch | undefined> {
+export async function loadApprovedJson(cwd: string, directory: "observations" | "diagnostics", source: string): Promise<unknown> {
   if (!new RegExp(ID_PATTERN).test(source)) return undefined;
   try {
     let path = cwd;
-    for (const part of [".pi", "sieve", "observations", `${source}.json`]) {
+    for (const part of [".pi", "sieve", directory, `${source}.json`]) {
       path = join(path, part);
       const info = await lstat(path);
       if (info.isSymbolicLink() || (part.endsWith(".json") ? !info.isFile() || info.size > FILE_LIMIT : !info.isDirectory())) return undefined;
     }
     const content = await readFile(path, "utf8");
     if (Buffer.byteLength(content) > FILE_LIMIT) return undefined;
-    const batch: unknown = JSON.parse(content);
-    return validBatch(batch) ? batch : undefined;
+    return JSON.parse(content) as unknown;
   } catch { return undefined; }
+}
+
+export async function loadObservations(cwd: string, source: string): Promise<ObservationBatch | undefined> {
+  const batch = await loadApprovedJson(cwd, "observations", source);
+  return validBatch(batch) ? batch : undefined;
 }
 
 export async function inspectObservations(input: unknown, mode: InspectionMode, config: Config, key?: string, signal?: AbortSignal): Promise<InspectionResult> {
