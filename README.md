@@ -81,6 +81,13 @@ status fields, exit codes, and arithmetic should be handled with local code.
 
 ### Complete a bounded evidence diagnosis
 
+This addition is available in the local 1.1.0 checkout. Until it is released,
+install that checkout in your terminal and then enter `/reload` inside Pi:
+
+```sh
+pi install /path/to/pi-sieve
+```
+
 This read-only workflow combines classification and followup evidence reads in
 one call. An existing collector should produce the batches and plan. Followup
 batches must use the same objective and stable item IDs. Only unresolved IDs are
@@ -280,7 +287,7 @@ accepted here. Unsupported fields and invalid values stop the operation.
 | `enabled` | `true` | All tools; `/sieve on` or `off` overrides it for the session. |
 | `model` | `jev-1.13.0` | All Jev requests. |
 | `timeoutMs` | `1500` | All Jev requests, including response reading. |
-| `maxCandidates` | `40` | Retrieval shortlist and inspection item limit; inspection also caps at 40. |
+| `maxCandidates` | `40` | Retrieval shortlist and per-batch inspection/diagnosis item limit; batches also cap at 40. |
 | `memoryDirs` | `[".pi/sieve/memories"]` | Retrieval. |
 | `guideDirs` | `[".pi/sieve/guides"]` | Retrieval. |
 | `maxDocuments` | `6` | Maximum returned memories and guides combined. |
@@ -296,7 +303,7 @@ Timeouts and relevance thresholds are experimental defaults, not performance gua
 
 ## Data and credentials
 
-- Inspection sends the full objective and observation text to TypeSafe. Place only
+- Inspection and diagnosis send the full objective and evaluated observation text to TypeSafe. Place only
   upload-approved data in the dedicated directory; Sieve does not redact its text.
 - Retrieval sends the model-written query and authored candidate summaries, not
   reference bodies. Selected bodies go to your main-model provider.
@@ -321,6 +328,8 @@ For valid inputs, missing credentials, disabled mode, timeouts, and unusable
 responses return raw observations for inspection, bounded local results for
 retrieval, or no scoring selection. There are no automatic retries. Invalid input,
 invalid configuration, and untrusted projects return no private content.
+Diagnosis retains resolved judgments and returns only pending evidence on failure
+or exhaustion. `needs_evidence` is a semantic escalation, not a provider error.
 Cancellation returns no stale results. New input and mode changes cancel pending
 requests; session changes and reloads also reset mode overrides and diagnostics.
 
