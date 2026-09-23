@@ -33,7 +33,7 @@ export const INSPECTION_CRITERIA = {
   evidence: {
     supports: "The observation directly establishes or entails the stated hypothesis for the stated subject and scope.",
     contradicts: "The observation establishes facts incompatible with the stated hypothesis for the same subject and scope.",
-    unrelated: "The observation concerns a different subject or topic and does not address the hypothesis.",
+    unrelated: "The concrete evidence is explicitly about a different subject, scope, or topic, with no finding about the hypothesis's subject. Shared keywords, collection metadata, historical background, and general guidance alone do not establish relevance.",
     insufficient: "The observation addresses the subject but does not establish or contradict the hypothesis. Correlation, speculation, repeated delivery, or missing evidence alone is not proof.",
   },
 } as const;

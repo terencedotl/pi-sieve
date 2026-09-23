@@ -181,6 +181,9 @@ that file's `objective`. This assesses each observation separately; it does not
 combine them into a causal proof. Successful tool results contain `available`,
 `reason`, `mode`, `objective`, and `judgments` with `id`, `label`, and `confidence`.
 Labels and confidence come from the service; confidence is not a correctness guarantee.
+Evidence from an explicitly different subject or scope is `unrelated`, even when
+surrounding collection notes or general guidance mention the current task.
+Evidence about the target that cannot resolve the hypothesis is `insufficient`.
 
 ### Retrieve a project memory
 
