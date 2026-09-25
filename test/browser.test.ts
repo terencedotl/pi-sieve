@@ -23,6 +23,7 @@ test("browser reads two origins and Jev selects only an observed link", async t 
   t.after(() => { start.server.close(); destination.server.close(); });
   let calls = 0;
   t.mock.method(globalThis, "fetch", async (_url: unknown, init: RequestInit) => {
+    await new Promise(resolve => setTimeout(resolve, 10));
     calls++;
     const body = JSON.parse(String(init.body));
     assert.equal(body.state.current.url, start.url);
@@ -32,7 +33,7 @@ test("browser reads two origins and Jev selects only an observed link", async t 
       probabilities: { DONE: 0, STOP: 0, link_0: 1 },
     } }, usage: { input_tokens: 20, output_tokens: 3 } });
   });
-  const result = await browseWeb({ url: start.url, goal: "Find the answer", maxPages: 2 }, { ...DEFAULTS }, "test-key");
+  const result = await browseWeb({ url: start.url, goal: "Find the answer", maxPages: 2 }, { ...DEFAULTS, timeoutMs: 1 }, "test-key");
   assert.equal(result.status, "page_limit");
   assert.deepEqual(result.pages.map(page => page.url), [start.url, destination.url]);
   assert.match(result.pages[1].text, /answer is 42/);

@@ -65,7 +65,7 @@ them using the examples below:
 | `sieve_diagnose` | `source` | Resolve an evidence batch with up to two approved followup batches; return completed judgments and pending evidence. |
 | `sieve_search` | `query` | Relevant memory and guide bodies, with source paths. |
 | `sieve_score` | `context`, `question`, `criteria`, `options`; or `context` and `profile` | One selected option, or no selection when unavailable. |
-| `sieve_browse` | `url`, `goal`, optional `maxPages` (1–10; default 5) | Page text and source URLs after bounded Jev-selected link navigation. |
+| `sieve_browse` | `url`, `goal`, optional `maxPages` (1–10; default 5) and `decisionTimeoutMs` (default 10,000) | Page text and source URLs after bounded Jev-selected link navigation. |
 
 Installing or enabling Sieve does not force the main model to call it. Ordinary
 conversation and unrelated tools do not trigger Jev requests.
@@ -76,7 +76,9 @@ Ask Pi to call `sieve_browse` with a starting URL and a specific information goa
 This tool is in the local 1.2.0 checkout; load this checkout with `pi -e ./src/index.ts`
 or install its local path until a release includes it.
 The tool opens an isolated Chromium browser, reads visible page text and links,
-and asks Jev which observed link to follow. It can cross sites but reads at most
+and asks Jev which observed link to follow. Each choice has a separate 10-second
+default deadline because the global 1.5-second Sieve deadline can be too short
+for live browser decisions. It can cross sites but reads at most
 five pages by default (ten maximum) within one minute. It returns each page's
 URL, title, and bounded text for the main model to verify and cite. A Jev `DONE`
 choice is returned as `done_unverified`; the caller must check the page evidence.
@@ -312,7 +314,7 @@ accepted here. Unsupported fields and invalid values stop the operation.
 | --- | --- | --- |
 | `enabled` | `true` | All tools; `/sieve on` or `off` overrides it for the session. |
 | `model` | `jev-1.13.0` | All Jev requests. |
-| `timeoutMs` | `1500` | All Jev requests, including response reading. |
+| `timeoutMs` | `1500` | Jev requests other than browsing; browsing uses `decisionTimeoutMs`. |
 | `maxCandidates` | `40` | Retrieval shortlist and per-batch inspection/diagnosis item limit; batches also cap at 40. |
 | `memoryDirs` | `[".pi/sieve/memories"]` | Retrieval. |
 | `guideDirs` | `[".pi/sieve/guides"]` | Retrieval. |
