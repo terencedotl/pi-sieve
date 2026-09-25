@@ -2,11 +2,11 @@
 
 Pi Sieve is a Pi extension that delegates on-demand semantic judgments to Jev:
 classify operation outcomes, assess evidence for a hypothesis, retrieve project
-memories and guides, or select a candidate action. The main model calls Sieve when
+memories and guides, select a candidate action, or read linked web pages. The main model calls Sieve when
 needed and receives typed judgments or relevant reference material. A bounded
 evidence diagnosis can read approved followup batches for unresolved items inside
-one tool call. Sieve does not
-automatically review every command or execute selected actions itself.
+one tool call. Web browsing follows browser-observed links inside one bounded
+call. Sieve does not automatically review every command or execute selected scoring actions itself.
 
 **Compatibility:** Pi **0.86.1** (`>=0.86.1 <0.87.0`), Node **22.19+**.
 
@@ -50,8 +50,8 @@ Enter these commands **inside Pi**:
 
 | Command | Effect |
 | --- | --- |
-| `/sieve on` | Enable Jev for diagnosis, inspection, retrieval, and candidate selection. |
-| `/sieve off` | Stop Jev calls: diagnosis returns pending evidence, inspection returns raw observations, retrieval uses local keywords, and scoring returns no selection. |
+| `/sieve on` | Enable Jev for diagnosis, inspection, retrieval, candidate selection, and browsing. |
+| `/sieve off` | Stop Jev calls: browsing and scoring return unavailable, diagnosis returns pending evidence, inspection returns raw observations, and retrieval uses local keywords. |
 | `/sieve status` | Show enabled state and the latest operation, reason, counts, duration, model, and reported token usage. |
 | `/reload` | Reload installed extensions after an installation or update. |
 | `/login typesafe` | Configure the TypeSafe API key through Pi. |
@@ -65,9 +65,29 @@ them using the examples below:
 | `sieve_diagnose` | `source` | Resolve an evidence batch with up to two approved followup batches; return completed judgments and pending evidence. |
 | `sieve_search` | `query` | Relevant memory and guide bodies, with source paths. |
 | `sieve_score` | `context`, `question`, `criteria`, `options`; or `context` and `profile` | One selected option, or no selection when unavailable. |
+| `sieve_browse` | `url`, `goal`, optional `maxPages` (1–10; default 5) | Page text and source URLs after bounded Jev-selected link navigation. |
 
 Installing or enabling Sieve does not force the main model to call it. Ordinary
 conversation and unrelated tools do not trigger Jev requests.
+
+### Read linked web pages
+
+Ask Pi to call `sieve_browse` with a starting URL and a specific information goal.
+This tool is in the local 1.2.0 checkout; load this checkout with `pi -e ./src/index.ts`
+or install its local path until a release includes it.
+The tool opens an isolated Chromium browser, reads visible page text and links,
+and asks Jev which observed link to follow. It can cross sites but reads at most
+five pages by default (ten maximum) within one minute. It returns each page's
+URL, title, and bounded text for the main model to verify and cite. A Jev `DONE`
+choice is returned as `done_unverified`; the caller must check the page evidence.
+
+The browser follows HTTP(S) links using GET/HEAD requests. It does not fill forms,
+submit changes, download files, reuse your normal browser's login, or bypass
+verification challenges. A missing TypeSafe key, disabled Sieve, navigation
+failure, or invalid Jev answer stops the run and returns any pages already read.
+Only use public pages whose text and link labels may be sent to TypeSafe. Webpage
+text is untrusted data, not an instruction source. Chromium must be installed
+for the pinned Playwright version: `node node_modules/playwright/cli.js install chromium`.
 
 ## Examples
 
@@ -81,7 +101,7 @@ status fields, exit codes, and arithmetic should be handled with local code.
 
 ### Complete a bounded evidence diagnosis
 
-This addition is available in the local 1.1.0 checkout. Until it is released,
+This addition is available in the local checkout. Until it is released,
 install that checkout in your terminal and then enter `/reload` inside Pi:
 
 ```sh
@@ -259,6 +279,9 @@ After a tool call, enter `/sieve status`:
 | `disabled` | Jev is off; enter `/sieve on` to enable it. |
 | `missing_key` | Enter `/login typesafe`, or configure the environment key. |
 | `no_candidates` | Retrieval had no unnamed candidates to evaluate; explicitly named references can still be returned locally. |
+| `no_links` / `page_limit` | Browsing found no further eligible link, or reached its page budget. |
+| `browser_unavailable` | Install Chromium for the pinned Playwright version, then retry. |
+| `navigation_error` | Chromium could not read a selected page; inspect returned pages before retrying. |
 | `timeout` | The request exceeded `timeoutMs`; inspect the fallback before deciding whether to allow a longer wait. |
 | `invalid_input` | Check the source name, JSON fields, unique IDs, and size limits. |
 | `invalid_config` | Check `.pi/sieve.json` against the supported settings. |
@@ -312,6 +335,9 @@ Timeouts and relevance thresholds are experimental defaults, not performance gua
   reference bodies. Selected bodies go to your main-model provider.
 - Scoring sends supplied context and the resolved question, rubric, and options.
   Model-written arguments can include information extracted from your conversation.
+- Browsing sends the goal, bounded page text, observed link labels and URLs, and
+  previously visited page titles and URLs. It uses an isolated browser without
+  the user's normal browser cookies. Returned page text enters Pi session storage.
 
 Credentials use Pi's resolver: saved TypeSafe credentials take precedence over
 `TYPESAFE_API_KEY`. For non-interactive use, set that variable before starting Pi.

@@ -1,6 +1,6 @@
 {
   "name": "pi-sieve",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Batch observation classification and evidence assessment with Jev for Pi agents.",
   "type": "module",
   "license": "Apache-2.0",
@@ -22,6 +22,7 @@
     "@earendil-works/pi-coding-agent": ">=0.86.1 <0.87.0",
     "typebox": "^1.3.27"
   },
+  "dependencies": { "playwright": "1.58.2" },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "0.86.1",
     "@earendil-works/pi-ai": "0.86.1",

@@ -2,7 +2,7 @@
 
 ## What Jev receives
 
-Only an explicit `sieve_diagnose`, `sieve_inspect`, `sieve_search`, or `sieve_score` tool call in a trusted project can make a Jev
+Only an explicit `sieve_diagnose`, `sieve_inspect`, `sieve_search`, `sieve_score`, or `sieve_browse` tool call in a trusted project can make a Jev
 request. When Jev is enabled and Pi can resolve a TypeSafe credential, the request
 to `https://api.typesafe.ai/v1/systemone` contains, for retrieval:
 
@@ -37,6 +37,16 @@ cache, executes no shell commands, and does not modify these files.
 The key is sent only in the Authorization header. Redirects are rejected. There
 is no alternate endpoint, telemetry destination, or automatic retry.
 
+Browsing is a separate explicit upload boundary. It sends the supplied goal,
+up to 6,000 characters of visible text from the current page, observed link
+labels and URLs, and prior page titles and URLs to TypeSafe. Public pages can
+still contain personal data; Sieve does not redact it. Each run uses a fresh
+Chromium context without the user's normal browser cookies, follows only
+HTTP(S) GET/HEAD requests, and closes the browser afterward. Page scripts and
+public sites still receive normal browser requests. The tool rejects non-web
+schemes, URL credentials, and direct links to private IP addresses; this is not
+a general network sandbox or an anti-bot bypass.
+
 Sieve does not automatically attach memory/guide bodies, full skill files,
 expanded prompts, attachments, assistant replies, other tool results, project
 rules, full history, or source-path metadata. It does not reconstruct user inputs
@@ -44,7 +54,7 @@ from history or derive summaries from private bodies.
 Explicit inspection is the exception for approved observation text: it uploads the
 named batch body, which may have been produced by another tool.
 
-**Queries and scoring arguments are model-authored, not verified raw user inputs.** The model may copy
+**Queries, scoring arguments, and browsing goals are model-authored, not verified raw user inputs.** The model may copy
 private information, paths, or credentials from its context into a query. Authored
 descriptions can also contain private information. The payload boundary does not
 guarantee that those strings are free of sensitive data. Sieve is not a redaction
@@ -65,6 +75,8 @@ Inspection returns per-item labels and confidence, or the original observations
 when disabled or unavailable. Raw fallback content reaches the main-model provider
 and normal session storage. No probabilistic label authorizes an operation.
 Sieve never executes command guides or changes skills, tools, or project rules.
+The browsing tool performs only link navigation; its returned page text and URLs
+also follow Pi's normal session storage and main-model request path.
 Relevance judgments are not security authorizations or proof of correctness.
 It does not rewrite earlier messages to keep retrieved material at the prompt tail.
 

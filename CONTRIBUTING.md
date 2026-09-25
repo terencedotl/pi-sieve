@@ -9,11 +9,12 @@ Use Node 22.19+ and the Pi 0.86.1 SDK pinned in the lockfile.
 | --- | --- |
 | `README.md` | Installation, credentials, configuration, and daily use |
 | `PRIVACY.md` | Data sent to providers, local storage, and distribution boundaries |
-| `src/index.ts` | Provider registration, the four tools, cancellation, and diagnostics |
+| `src/index.ts` | Provider registration, the tools, cancellation, and diagnostics |
 | `src/jev.ts` | Bounded requests, deadlines, response parsing, and sanitized failures |
 | `src/inspection.ts` | Approved observation batches and typed outcome/evidence judgments |
 | `src/diagnosis.ts` | Bounded evidence diagnosis and unresolved-item followup reads |
 | `src/scoring.ts` | Inline/profile validation, candidate scoring, and selected-option output |
+| `src/browser.ts` | Bounded browser reads, observed-link selection, and source-bearing results |
 | `src/selection.ts` | Config parsing, Markdown loading, retrieval ranking, and budgets |
 | `examples/` | Fictional reference files, default config, and evaluation cases |
 | `test/` | Selection, Pi SDK integration, package loading, and privacy checks |
@@ -73,7 +74,8 @@ only establish integration behavior, not real relevance or speed. Keep private r
 - Only explicit tool calls can send data to Jev. Retrieval sends a bounded query
   and authored metadata; scoring sends supplied context and the resolved rubric
   and options; inspection sends the named, approved batch's objective and full
-  observation text. Never automatically collect history or unrelated tool output.
+  observation text; browsing sends bounded text and links from explicitly visited
+  public pages. Never automatically collect history or unrelated tool output.
 - The tool schema, existing messages, skills, and tool availability stay unchanged.
   Results are appended through Pi's normal tool lifecycle and session storage.
 - Local mode and Jev mode share the query, catalog, and output budgets. Exact names
