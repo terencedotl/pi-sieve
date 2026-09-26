@@ -163,6 +163,7 @@ export async function browseWeb(input: BrowseInput, config: Config, key?: string
         const browser = launchingBrowser = await chromium.launch({ headless: input.headless ?? true, timeout: ACTION_TIMEOUT_MS });
         const context = await browser.newContext({ acceptDownloads: false, serviceWorkers: "block" });
         session = { browser, context, page: await context.newPage(), policy, busy: true };
+        if (sessions.size >= MAX_SESSIONS) return finish("unavailable", "session_limit");
         sessions.set(sessionId, session);
         launchingBrowser = undefined;
         browser.on("disconnected", () => sessions.delete(sessionId));

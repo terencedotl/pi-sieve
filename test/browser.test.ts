@@ -205,3 +205,14 @@ test("JavaScript POST is blocked and no-progress waits stop within the action bu
   const timed = await browseWeb({ url: `${origin}/`, goal: "Wait for data", timeoutMs: 1_000 }, { ...DEFAULTS }, "test-key");
   assert.equal(timed.reason, "run_timeout");
 });
+
+
+test("concurrent launches cannot exceed the retained session limit", async t => {
+  const origin = await startPage(t, (_request, response) => response.end("<main>Session ready</main>"));
+  const sessions: BrowserSessions = new Map();
+  t.after(() => closeBrowsers(sessions));
+  const results = await Promise.all(Array.from({ length: 4 }, () => browseWeb({ url: `${origin}/`, goal: "Read", expectText: "Session ready", keepOpen: true }, { ...DEFAULTS }, "test-key", undefined, sessions)));
+  assert.equal(results.filter(result => result.status === "verified").length, 3);
+  assert.equal(results.filter(result => result.reason === "session_limit").length, 1);
+  assert.equal(sessions.size, 3);
+});
