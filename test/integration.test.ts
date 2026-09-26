@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -15,7 +17,7 @@ import sieve from "../src/index.ts";
 import { INSPECTION_CRITERIA } from "../src/inspection.ts";
 import type { JevRequest } from "../src/selection.ts";
 
-async function setup(t: TestContext, trusted = true, restrictBeforeSieve = false, scoring = false, inspection = false) {
+async function setup(t: TestContext, trusted = true, restrictBeforeSieve = false, scoring = false, inspection = false, browsing = false) {
   const cwd = await mkdtemp(join(tmpdir(), "sieve-sdk-"));
   const agentDir = join(cwd, "agent");
   await mkdir(join(cwd, ".pi/sieve/memories"), { recursive: true });
@@ -53,7 +55,7 @@ async function setup(t: TestContext, trusted = true, restrictBeforeSieve = false
   const modelRuntime = await ModelRuntime.create({ authPath, modelsPath: null, modelsStorePath: join(agentDir, "models-cache.json"), refreshOnCreate: false });
   const { session } = await createAgentSession({ cwd, agentDir, modelRuntime, model: faux.getModel(),
     resourceLoader, settingsManager, sessionManager: SessionManager.inMemory(cwd),
-    tools: ["read", "sieve_search", "payment_lookup", "weather", ...(scoring ? ["sieve_score"] : []), ...(inspection ? ["sieve_inspect", "sieve_diagnose"] : [])], thinkingLevel: "off" });
+    tools: ["read", "sieve_search", "payment_lookup", "weather", ...(scoring ? ["sieve_score"] : []), ...(inspection ? ["sieve_inspect", "sieve_diagnose"] : []), ...(browsing ? ["sieve_browse", "sieve_browser_close"] : [])], thinkingLevel: "off" });
   const errors: string[] = [];
   session.subscribe((event) => {
     if (event.type === "message_end" && event.message.role === "assistant" && event.message.stopReason === "error") {
@@ -66,7 +68,7 @@ async function setup(t: TestContext, trusted = true, restrictBeforeSieve = false
     await resourceLoader.reload();
     const result = await createAgentSession({ cwd, agentDir, modelRuntime, resourceLoader, settingsManager,
       sessionManager, sessionStartEvent, model: faux.getModel(), thinkingLevel: "off",
-      tools: ["read", "sieve_search", "payment_lookup", "weather", ...(scoring ? ["sieve_score"] : []), ...(inspection ? ["sieve_inspect", "sieve_diagnose"] : [])] });
+      tools: ["read", "sieve_search", "payment_lookup", "weather", ...(scoring ? ["sieve_score"] : []), ...(inspection ? ["sieve_inspect", "sieve_diagnose"] : []), ...(browsing ? ["sieve_browse", "sieve_browser_close"] : [])] });
     await result.session.bindExtensions({ onError: (error) => errors.push(error.error) });
     result.session.subscribe((event) => {
       if (event.type === "message_end" && event.message.role === "assistant" && event.message.stopReason === "error") {
@@ -487,4 +489,58 @@ test("delegated choice returns only the selected option without executing it or 
   fixture.faux.setResponses([fauxAssistantMessage("New session.")]);
   await fixture.session.prompt("Continue without scoring.");
   assert.equal(requests.length, 2);
+});
+
+
+test("browser runs through Pi tools, persists evidence, resumes, and closes on session replacement", async t => {
+  const fixture = await setup(t, true, false, false, false, true);
+  const server = createServer((request, response) => {
+    response.setHeader("Content-Type", "text/html");
+    response.end(request.url === "/answer" ? "<main>SDK browser answer: 42</main>" : '<main><a href="/answer">Read answer</a></main>');
+  });
+  server.unref();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const address = server.address();
+  assert(address && typeof address !== "string");
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async (_url: unknown, init: RequestInit) => {
+    calls++;
+    assert.equal(new Headers(init.headers).get("Authorization"), "Bearer fixture-only");
+    const body = JSON.parse(String(init.body));
+    for (const forbidden of [fixture.cwd, "PRIVATE_MEMORY_BODY", "PRIVATE_SKILL_BODY", "fixture-only"]) assert(!String(init.body).includes(forbidden));
+    return Response.json({ model: "jev-1.13.0", answers: { next: { type: "choice", choice: "control_0", confidence: 1,
+      probabilities: Object.fromEntries(Object.keys(body.questions.next.criteria).map(key => [key, Number(key === "control_0")])) } } });
+  });
+  let browserId = "";
+  fixture.faux.setResponses([
+    fauxAssistantMessage(fauxToolCall("sieve_browse", { url: `http://127.0.0.1:${address.port}/`, goal: "Read answer", expectText: "SDK browser answer: 42", keepOpen: true }), { stopReason: "toolUse" }),
+    async context => {
+      const message = context.messages.at(-1) as { content: { text: string }[] };
+      const result = JSON.parse(message.content[0].text);
+      assert.equal(result.status, "verified");
+      assert.equal(JSON.parse(await readFile(result.outputPath, "utf8")).pages.at(-1).text, "SDK browser answer: 42");
+      browserId = result.session;
+      assert(browserId);
+      return fauxAssistantMessage("Read complete.");
+    },
+  ]);
+  await fixture.session.prompt("Read the approved local page");
+  assert.equal(calls, 1);
+  fixture.faux.setResponses([
+    fauxAssistantMessage(fauxToolCall("sieve_browse", { session: browserId, goal: "Read current page", expectText: "SDK browser answer: 42", keepOpen: true }), { stopReason: "toolUse" }),
+    context => { assert(JSON.stringify(context.messages.at(-1)).includes("verified")); return fauxAssistantMessage("Resumed."); },
+  ]);
+  await fixture.session.prompt("Continue the browser");
+  assert.equal(calls, 1);
+  await fixture.runtime.newSession();
+  fixture.faux.setResponses([
+    fauxAssistantMessage(fauxToolCall("sieve_browse", { session: browserId, goal: "Read" }), { stopReason: "toolUse" }),
+    context => { assert(JSON.stringify(context.messages.at(-1)).includes("session_unavailable")); return fauxAssistantMessage("Session was closed."); },
+    fauxAssistantMessage(fauxToolCall("sieve_browser_close", {}), { stopReason: "toolUse" }),
+    context => { assert(JSON.stringify(context.messages.at(-1)).includes("closed")); return fauxAssistantMessage("Closed."); },
+  ]);
+  await fixture.session.prompt("Check the old browser");
+  await fixture.session.prompt("Close remaining browsers");
 });

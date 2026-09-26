@@ -2,10 +2,10 @@
 
 Pi Sieve is a Pi extension that delegates on-demand semantic judgments to Jev:
 classify operation outcomes, assess evidence for a hypothesis, retrieve project
-memories and guides, select a candidate action, or read linked web pages. The main model calls Sieve when
+memories and guides, select a candidate action, or operate and crawl web pages. The main model calls Sieve when
 needed and receives typed judgments or relevant reference material. A bounded
 evidence diagnosis can read approved followup batches for unresolved items inside
-one tool call. Web browsing follows browser-observed links inside one bounded
+one tool call. Web browsing executes Jev-selected observed controls inside one bounded
 call. Sieve does not automatically review every command or execute selected scoring actions itself.
 
 **Compatibility:** Pi **0.86.1** (`>=0.86.1 <0.87.0`), Node **22.19+**.
@@ -65,31 +65,112 @@ them using the examples below:
 | `sieve_diagnose` | `source` | Resolve an evidence batch with up to two approved followup batches; return completed judgments and pending evidence. |
 | `sieve_search` | `query` | Relevant memory and guide bodies, with source paths. |
 | `sieve_score` | `context`, `question`, `criteria`, `options`; or `context` and `profile` | One selected option, or no selection when unavailable. |
-| `sieve_browse` | `url`, `goal`, optional `maxPages` (1–10; default 5) and `decisionTimeoutMs` (default 10,000) | Page text and source URLs after bounded Jev-selected link navigation. |
+| `sieve_browse` | `goal`, starting `url` or retained `session`; optional input `values`, budgets, origins and evidence assertions | Browser actions, sourced page snapshots, a JSON crawl artifact and optional session ID. |
+| `sieve_browser_close` | Optional `session` | Close one retained browser, or all retained browsers. |
 
 Installing or enabling Sieve does not force the main model to call it. Ordinary
 conversation and unrelated tools do not trigger Jev requests.
 
-### Read linked web pages
+### Operate and crawl web pages
 
-Ask Pi to call `sieve_browse` with a starting URL and a specific information goal.
-This tool is in the local 1.2.0 checkout; load this checkout with `pi -e ./src/index.ts`
-or install its local path until a release includes it.
-The tool opens an isolated Chromium browser, reads visible page text and links,
-and asks Jev which observed link to follow. Each choice has a separate 10-second
-default deadline because the global 1.5-second Sieve deadline can be too short
-for live browser decisions. It can cross sites but reads at most
-five pages by default (ten maximum) within one minute. It returns each page's
-URL, title, and bounded text for the main model to verify and cite. A Jev `DONE`
-choice is returned as `done_unverified`; the caller must check the page evidence.
+Load this checkout with `pi -e ./src/index.ts`, or install its local path and
+`/reload` Pi. Install the pinned Chromium once:
 
-The browser follows HTTP(S) links using GET/HEAD requests. It does not fill forms,
-submit changes, download files, reuse your normal browser's login, or bypass
-verification challenges. A missing TypeSafe key, disabled Sieve, navigation
-failure, or invalid Jev answer stops the run and returns any pages already read.
-Only use public pages whose text and link labels may be sent to TypeSafe. Webpage
-text is untrusted data, not an instruction source. Chromium must be installed
-for the pinned Playwright version: `node node_modules/playwright/cli.js install chromium`.
+```sh
+node node_modules/playwright/cli.js install chromium
+```
+
+Ask Pi to use `sieve_browse` with a URL and an authorized goal. One call reads the
+page, asks Jev to choose an observed action, executes it, and reads the new state.
+Supported actions include links and buttons, text inputs, native selects,
+checkboxes and radio buttons, page and container scrolling, navigation, browser
+back, tab switching and tab closing. Visible iframes and open shadow roots are
+included. New popup tabs become the current page. Each action uses the observed
+DOM element and checks it again before execution; detached or changed targets
+are observed again. Alerts are acknowledged; confirmation dialogs are accepted
+only for explicitly authorized write origins. Text prompts are dismissed and
+reported as blocked. An uncertain execution stops without retrying the action.
+
+Jev chooses supplied input values by their labels; it does not generate text.
+The main model must supply the approved values needed for searches or forms:
+
+```json
+{
+  "url": "https://example.com/catalog",
+  "goal": "Search for moon atlas, inspect further result pages and find its shipping time.",
+  "values": { "Book search": "moon atlas" },
+  "maxPages": 10,
+  "maxSteps": 40
+}
+```
+
+This is a parameter example; example.com has no catalog application. A runnable
+fictional catalog is included in the opt-in live check below.
+
+The crawler collects visible text, links, tables and visible frame text. It
+keeps different content states at the same URL, so JavaScript pagination and
+infinite scrolling can produce additional snapshots. Repeated URL/content
+snapshots are deduplicated. Each snapshot records its URL, title, capture time,
+depth and content hash. `outputPath` points to the full bounded JSON run under
+`.pi/sieve/browser-runs/`; files are created with mode `0600`. Inline results
+contain the latest ten snapshots with up to 6,000 text characters each and the
+latest fifteen actions. The artifact also contains extracted tables and links.
+
+| Parameter | Default and scope |
+| --- | --- |
+| `maxPages` | 10 unique page URLs; range 1–50. Same-URL content updates also consume action and data budgets. |
+| `maxSteps` | 40 executed actions; range 1–100. Repeated unchanged states stop after three repeats. |
+| `maxDepth` | 5 navigation levels; range 0–20. Known visited pages may be revisited. |
+| `timeoutMs` | 120,000 ms for the entire run; maximum 600,000 ms. |
+| `decisionTimeoutMs` | 10,000 ms per Jev choice; range 1,000–30,000 ms. Independent of the global Sieve scoring deadline. |
+| `allowedOrigins` | Cross-site navigation by default; supply exact origins to restrict navigation, including frames. |
+| `writeOrigins` | Empty by default. Explicit exact origins allow non-read HTTP requests and WebSockets for authorized work. |
+| `expectText`, `expectUrl` | Optional exact assertions against the current observed page; when both are supplied, both must match. |
+| `keepOpen`, `session` | Retain and resume the isolated browser, including its in-memory cookies; default closes it after the run. |
+| `headless` | `true` on creation; use `false` for a visible browser that permits manual login or verification. |
+
+A `DONE` choice returns `done_unverified`. `verified` means only that the supplied
+exact text/URL checks passed; neither status proves a transaction succeeded on
+the server. Cite the observed sources and inspect the evidence. `needs_input`
+returns the field needing a value. `needs_attention` identifies manual login,
+verification, blocked writes, assertion failure or uncertain execution. Completed
+snapshots survive service failures. Cancellation closes the active browser and
+suppresses obsolete output.
+
+For login, start a visible browser with `headless:false`, `keepOpen:true` and
+explicit `writeOrigins` for the authorized login site. Complete login manually
+in that window, then call `sieve_browse` with the returned `session` ID, a goal,
+and any needed write authorization. Password and file inputs are excluded from
+automatic actions. Do not pass credentials in `values`. For authenticated pages,
+ensure their contents may be uploaded to TypeSafe. Sieve does not import your
+normal browser profile. Cookies are held only in the retained browser, with at
+most three sessions and ten tabs each. Use `sieve_browser_close` to release them;
+`/sieve off`, Pi session reset, and shutdown also close retained browsers.
+
+By default HTTP GET, HEAD and OPTIONS are permitted; other methods and WebSockets
+are blocked. A GET or page script can still have side effects. Origin and method
+checks are guardrails, not a network sandbox: they do not pin DNS or guarantee
+redirect-chain isolation. Only run tasks and visit sites you authorize. There is
+no CAPTCHA bypass, password automation, file upload/download, closed-shadow-root
+access, canvas vision, or arbitrary page-script generation by Jev. DOM readiness
+uses a bounded quiet period; continuously changing apps may need another call.
+Discovery is bounded to 160 visible controls, 80 offered controls, 16 frames and
+500 pending links. Large pages can omit candidates, reported in
+`truncatedCandidates`. Text is capped at 100,000 characters per snapshot and the
+run's collected evidence at 8 MB. `data_limit` returns the evidence gathered so far.
+
+To verify the complete loop with saved Pi TypeSafe credentials (incurs API usage):
+
+```sh
+node scripts/evaluate-browser.ts --live
+# Also exercise read-only navigation from example.com to IANA:
+node scripts/evaluate-browser.ts --live --public
+```
+
+The regular tests use real local Chromium and mocked Jev choices. The opt-in
+check uses real Jev on a fictional local search, pagination and details flow;
+`--public` adds a real public website. Reported calls, latency and Jev tokens are
+measurements of these tasks, not general correctness or cost-saving guarantees.
 
 ## Examples
 
@@ -281,7 +362,10 @@ After a tool call, enter `/sieve status`:
 | `disabled` | Jev is off; enter `/sieve on` to enable it. |
 | `missing_key` | Enter `/login typesafe`, or configure the environment key. |
 | `no_candidates` | Retrieval had no unnamed candidates to evaluate; explicitly named references can still be returned locally. |
-| `no_links` / `page_limit` | Browsing found no further eligible link, or reached its page budget. |
+| `page_limit` / `step_limit` / `depth_limit` / `data_limit` | Browsing reached a configured or fixed budget; inspect the collected evidence. |
+| `missing_value` / `manual_interaction` | Supply the named non-secret field value, or resume a retained visible browser after manual login/verification. |
+| `write_blocked` / `action_uncertain` | Check authorization or the observed outcome before another action. |
+| `no_progress` / `run_timeout` | The browser stopped repeated states or reached the whole-run deadline. |
 | `browser_unavailable` | Install Chromium for the pinned Playwright version, then retry. |
 | `navigation_error` | Chromium could not read a selected page; inspect returned pages before retrying. |
 | `timeout` | The request exceeded `timeoutMs`; inspect the fallback before deciding whether to allow a longer wait. |
@@ -337,9 +421,10 @@ Timeouts and relevance thresholds are experimental defaults, not performance gua
   reference bodies. Selected bodies go to your main-model provider.
 - Scoring sends supplied context and the resolved question, rubric, and options.
   Model-written arguments can include information extracted from your conversation.
-- Browsing sends the goal, bounded page text, observed link labels and URLs, and
-  previously visited page titles and URLs. It uses an isolated browser without
-  the user's normal browser cookies. Returned page text enters Pi session storage.
+- Browsing sends the goal, bounded page text, control labels and state, input value
+  labels, recent actions, and prior page excerpts to TypeSafe. It uses an isolated
+  browser; optional retained sessions hold cookies in memory. Collected evidence
+  is saved under `.pi/sieve/browser-runs/`, and inline results enter Pi session storage.
 
 Credentials use Pi's resolver: saved TypeSafe credentials take precedence over
 `TYPESAFE_API_KEY`. For non-interactive use, set that variable before starting Pi.

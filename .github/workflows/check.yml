@@ -14,6 +14,7 @@ jobs:
           node-version: '22.19.0'
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: node node_modules/playwright/cli.js install --with-deps chromium
       - run: npm run check
       - run: npm run check:history
       - name: Scan complete Git history for secrets

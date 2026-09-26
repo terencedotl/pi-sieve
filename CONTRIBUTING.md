@@ -14,7 +14,8 @@ Use Node 22.19+ and the Pi 0.86.1 SDK pinned in the lockfile.
 | `src/inspection.ts` | Approved observation batches and typed outcome/evidence judgments |
 | `src/diagnosis.ts` | Bounded evidence diagnosis and unresolved-item followup reads |
 | `src/scoring.ts` | Inline/profile validation, candidate scoring, and selected-option output |
-| `src/browser.ts` | Bounded browser reads, observed-link selection, and source-bearing results |
+| `src/browser.ts` | Jev browser action loop, session lifecycle, navigation policy, budgets and evidence artifacts |
+| `src/browser-page.ts` | DOM observation, control freshness and Playwright action execution |
 | `src/selection.ts` | Config parsing, Markdown loading, retrieval ranking, and budgets |
 | `examples/` | Fictional reference files, default config, and evaluation cases |
 | `test/` | Selection, Pi SDK integration, package loading, and privacy checks |
@@ -31,6 +32,7 @@ project's ignored `.pi/` directory, not in `examples/`.
 
 ```sh
 npm ci --ignore-scripts
+node node_modules/playwright/cli.js install --with-deps chromium
 npm run check
 npm run eval
 ```
@@ -38,7 +40,9 @@ npm run eval
 `check` runs TypeScript checking, Node's built-in tests, privacy scanning, and
 the npm package inventory check. Tests load the packed extension through Pi's
 actual SDK and use a scripted main-model provider. Jev requests are captured and
-mocked; no account or network request to Jev is needed. Native login tests use a
+mocked; no account or network request to Jev is needed. Browser checks use real local Chromium and fictional HTTP fixtures;
+`node scripts/evaluate-browser.ts --live` explicitly opts into real Jev usage.
+Native login tests use a
 temporary `auth.json`, never a developer's real credentials. These tests establish
 integration behavior and data boundaries, not Jev accuracy.
 
@@ -74,8 +78,8 @@ only establish integration behavior, not real relevance or speed. Keep private r
 - Only explicit tool calls can send data to Jev. Retrieval sends a bounded query
   and authored metadata; scoring sends supplied context and the resolved rubric
   and options; inspection sends the named, approved batch's objective and full
-  observation text; browsing sends bounded text and links from explicitly visited
-  public pages. Never automatically collect history or unrelated tool output.
+  observation text; browsing sends bounded text and controls from explicitly visited
+  upload-approved pages. Never automatically collect history or unrelated tool output.
 - The tool schema, existing messages, skills, and tool availability stay unchanged.
   Results are appended through Pi's normal tool lifecycle and session storage.
 - Local mode and Jev mode share the query, catalog, and output budgets. Exact names

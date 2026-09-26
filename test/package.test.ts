@@ -26,5 +26,7 @@ test("the packed package loads through Pi's extension loader", async (t) => {
   assert(loaded.extensions[0].tools.has("sieve_score"));
   assert(loaded.extensions[0].tools.has("sieve_inspect"));
   assert(loaded.extensions[0].tools.has("sieve_diagnose"));
+  assert(loaded.extensions[0].tools.has("sieve_browse"));
+  assert(loaded.extensions[0].tools.has("sieve_browser_close"));
   assert(loaded.extensions[0].commands.has("sieve"));
 });

@@ -38,14 +38,33 @@ The key is sent only in the Authorization header. Redirects are rejected. There
 is no alternate endpoint, telemetry destination, or automatic retry.
 
 Browsing is a separate explicit upload boundary. It sends the supplied goal,
-up to 6,000 characters of visible text from the current page, observed link
-labels and URLs, and prior page titles and URLs to TypeSafe. Public pages can
-still contain personal data; Sieve does not redact it. Each run uses a fresh
-Chromium context without the user's normal browser cookies, follows only
-HTTP(S) GET/HEAD requests, and closes the browser afterward. Page scripts and
-public sites still receive normal browser requests. The tool rejects non-web
-schemes, URL credentials, and direct links to private IP addresses; this is not
-a general network sandbox or an anti-bot bypass.
+up to 6,000 characters of current visible text, up to seven prior 600-character
+page excerpts, observed control labels/state and URLs, supplied input labels,
+select option labels, and recent actions to TypeSafe. Input values are filled
+locally; their labels are used in value-selection requests. Filled text can
+subsequently appear in a page's visible content or URL and therefore be uploaded.
+Password, file and hidden inputs are excluded from automatic actions. This is
+not content redaction: use only approved page content, including authenticated
+content, and never supply secrets as input values.
+
+Each new session uses an isolated Chromium context without the user's normal
+browser cookies. `keepOpen` retains its in-memory cookies and active pages for
+subsequent calls or manual login in a visible window. Page scripts and requests
+can continue while a retained browser is open. Close it with
+`sieve_browser_close`; session reset, shutdown, or `/sieve off` also closes it.
+No browser profile is saved to the project. Crawl evidence is saved separately
+under ignored `.pi/sieve/browser-runs/` as private-permission JSON files, including
+full bounded text, source URLs, tables, links, frame text and action traces. These
+files persist until deleted; inline excerpts and their paths also enter Pi
+session storage. Traces omit supplied input values, but page-derived labels,
+URLs and content may still contain personal data.
+
+HTTP GET, HEAD and OPTIONS are allowed; other methods and WebSockets require
+explicit exact `writeOrigins`. Optional `allowedOrigins` restricts navigation.
+Forms may still have effects through GET, and page scripts execute normally.
+The tool rejects non-web destinations, URL credentials, and direct IP literals
+except explicitly started loopback sessions. These checks do not pin DNS or
+isolate redirect chains, and are not a general network sandbox or anti-bot bypass.
 
 Sieve does not automatically attach memory/guide bodies, full skill files,
 expanded prompts, attachments, assistant replies, other tool results, project
