@@ -15,7 +15,7 @@ Use Node 22.19+ and the Pi 0.86.1 SDK pinned in the lockfile.
 | `src/diagnosis.ts` | Bounded evidence diagnosis and unresolved-item followup reads |
 | `src/scoring.ts` | Inline/profile validation, candidate scoring, and selected-option output |
 | `src/browser.ts` | Jev browser action loop, session lifecycle, navigation policy, budgets and evidence artifacts |
-| `src/browser-page.ts` | DOM observation, control freshness and Playwright action execution |
+| `src/browser-page.ts` | DOM observation, loading/network readiness, control freshness and Playwright action execution |
 | `src/selection.ts` | Config parsing, Markdown loading, retrieval ranking, and budgets |
 | `examples/` | Fictional reference files, default config, and evaluation cases |
 | `test/` | Selection, Pi SDK integration, package loading, and privacy checks |

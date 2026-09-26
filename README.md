@@ -122,6 +122,9 @@ latest fifteen actions. The artifact also contains extracted tables and links.
 | `maxSteps` | 40 executed actions; range 1–100. Repeated unchanged states stop after three repeats. |
 | `maxDepth` | 5 navigation levels; range 0–20. Known visited pages may be revisited. |
 | `timeoutMs` | 120,000 ms for the entire run; maximum 600,000 ms. |
+| `readyTimeoutMs` | 15,000 ms per readiness check; range 1,000–60,000 ms. Expiry returns `page_not_ready`. |
+| `readySelectors` | Optional selectors that must all be visible in each current main page, including open shadow roots. Use a known hydration marker such as `[data-ready=true]`, or a ready control such as `button:enabled`. |
+| `loadingSelectors` | Additional CSS selectors for site-specific loading placeholders that must disappear. |
 | `decisionTimeoutMs` | 10,000 ms per Jev choice; range 1,000–30,000 ms. Independent of the global Sieve scoring deadline. |
 | `allowedOrigins` | Cross-site navigation by default; supply exact origins to restrict navigation, including frames. |
 | `writeOrigins` | Empty by default. Explicit exact origins allow non-read HTTP requests and WebSockets for authorized work. |
@@ -152,8 +155,27 @@ are blocked. A GET or page script can still have side effects. Origin and method
 checks are guardrails, not a network sandbox: they do not pin DNS or guarantee
 redirect-chain isolation. Only run tasks and visit sites you authorize. There is
 no CAPTCHA bypass, password automation, file upload/download, closed-shadow-root
-access, canvas vision, or arbitrary page-script generation by Jev. DOM readiness
-uses a bounded quiet period; continuously changing apps may need another call.
+access, canvas vision, or arbitrary page-script generation by Jev. Before sending an observation to Jev, the readiness check waits for visible frame
+documents to finish loading, content requests (scripts, stylesheets, fetch/XHR)
+to finish, visible busy/loading/skeleton markers to disappear, and the observed
+text, controls, links and tables to remain stable for at least 750 ms. It checks
+again after every Jev choice, including `DONE`, and discards decisions when the
+page changed. Streaming event connections are excluded from the pending-request
+count; their visible content must still stabilize.
+
+The readiness deadline never turns an incomplete page into a ready page.
+`page_not_ready` returns `needs_attention` with `readiness` diagnostics: pending
+requests, loading indicators, missing selectors, document state and stability.
+It makes no further Jev choice or browser action until a subsequent ready run.
+A retained session can be resumed after loading finishes. `expectText` and
+`expectUrl` are also checked only against ready observations.
+
+Generic signals cannot reveal arbitrary future timers or hydration with no
+observable loading state; see the [Playwright hydration guidance](https://playwright.dev/docs/navigations#hydration). For these sites, supply known `readySelectors` or
+`loadingSelectors` for the application's own readiness contract. These selectors
+apply to every active page in that call; split stages into retained-session calls
+when their readiness contracts differ. Continuously changing pages or long
+polling requests can time out explicitly instead of producing a premature judgment.
 Discovery is bounded to 160 visible controls, 80 offered controls, 16 frames and
 500 pending links. Large pages can omit candidates, reported in
 `truncatedCandidates`. Text is capped at 100,000 characters per snapshot and the
@@ -163,6 +185,8 @@ To verify the complete loop with saved Pi TypeSafe credentials (incurs API usage
 
 ```sh
 node scripts/evaluate-browser.ts --live
+# Include delayed network components and asynchronous pagination:
+node scripts/evaluate-browser.ts --live --delayed
 # Also exercise read-only navigation from example.com to IANA:
 node scripts/evaluate-browser.ts --live --public
 ```
@@ -365,6 +389,7 @@ After a tool call, enter `/sieve status`:
 | `page_limit` / `step_limit` / `depth_limit` / `data_limit` | Browsing reached a configured or fixed budget; inspect the collected evidence. |
 | `missing_value` / `manual_interaction` | Supply the named non-secret field value, or resume a retained visible browser after manual login/verification. |
 | `write_blocked` / `action_uncertain` | Check authorization or the observed outcome before another action. |
+| `page_not_ready` | Inspect `readiness`; wait for pending components or use known application readiness selectors, then resume the session. |
 | `no_progress` / `run_timeout` | The browser stopped repeated states or reached the whole-run deadline. |
 | `browser_unavailable` | Install Chromium for the pinned Playwright version, then retry. |
 | `navigation_error` | Chromium could not read a selected page; inspect returned pages before retrying. |

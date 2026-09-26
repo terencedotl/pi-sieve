@@ -216,3 +216,114 @@ test("concurrent launches cannot exceed the retained session limit", async t => 
   assert.equal(results.filter(result => result.reason === "session_limit").length, 1);
   assert.equal(sessions.size, 3);
 });
+
+test("Jev waits for a delayed component instead of judging its loading placeholder", async t => {
+  const origin = await startPage(t, (_request, response) => response.end(`<main aria-busy="true">Loading catalog</main><script>
+    setTimeout(() => { document.querySelector('main').innerHTML='<button>Read loaded catalog</button>'; document.querySelector('main').setAttribute('aria-busy','false'); }, 1200);
+  </script>`));
+  const judged: string[] = [];
+  chooser(t, body => { judged.push(body.state.current!.text); return "DONE"; });
+  await browseWeb({ url: `${origin}/`, goal: "Read the loaded catalog" }, { ...DEFAULTS }, "test-key");
+  assert.equal(judged.length, 1);
+  assert.match(judged[0], /Read loaded catalog/, "The first Jev request must contain the loaded component, not its placeholder");
+});
+
+test("in-flight component requests block judgment on initial and post-click pages without loading markers", async t => {
+  const origin = await startPage(t, (request, response) => {
+    if (request.url === "/initial" || request.url === "/updated") {
+      setTimeout(() => response.end(request.url === "/initial" ? "Initial component loaded" : "Updated component loaded"), 1200);
+    } else response.end(`<main>Empty catalog</main><script>
+      fetch('/initial').then(r=>r.text()).then(text=>{document.querySelector('main').innerHTML=text+'<button>Load details</button>'; document.querySelector('button').onclick=()=>fetch('/updated').then(r=>r.text()).then(text=>document.querySelector('main').innerText=text);});
+    </script>`);
+  });
+  const judged: string[] = [];
+  chooser(t, body => {
+    judged.push(body.state.current!.text);
+    return judged.length === 1 ? find(body, "click", "Load details") : "DONE";
+  });
+  const result = await browseWeb({ url: `${origin}/`, goal: "Load the catalog and details" }, { ...DEFAULTS }, "test-key");
+  assert.equal(result.status, "done_unverified");
+  assert.equal(judged.length, 2);
+  assert.match(judged[0], /Initial component loaded/);
+  assert.match(judged[1], /Updated component loaded/);
+  assert.equal(result.steps, 1);
+});
+
+test("loading or unstable pages time out without Jev judgments or premature exact verification", async t => {
+  const origin = await startPage(t, (request, response) => response.end(request.url === "/changing"
+    ? '<main>Placeholder</main><script>let n=0;setInterval(()=>document.querySelector("main").innerText="Placeholder "+n++,100)</script>'
+    : '<main><div class="skeleton">Placeholder</div></main>'));
+  const calls = chooser(t, () => "DONE");
+  const sessions: BrowserSessions = new Map();
+  t.after(() => closeBrowsers(sessions));
+  const loading = await browseWeb({ url: `${origin}/`, goal: "Read", expectText: "Placeholder", readyTimeoutMs: 1000, keepOpen: true }, { ...DEFAULTS }, "test-key", undefined, sessions);
+  assert.equal(loading.reason, "page_not_ready");
+  assert.equal(loading.status, "needs_attention");
+  assert(loading.readiness!.loadingIndicators > 0);
+  assert.equal(loading.readiness!.ready, false);
+  assert.equal(calls(), 0);
+  assert(loading.session);
+  await sessions.get(loading.session)!.page.evaluate(() => { document.querySelector('main')!.innerHTML = "Loaded result"; });
+  const resumed = await browseWeb({ session: loading.session, goal: "Read", expectText: "Loaded result" }, { ...DEFAULTS }, "test-key", undefined, sessions);
+  assert.equal(resumed.status, "verified");
+  const changing = await browseWeb({ url: `${origin}/changing`, goal: "Read", readyTimeoutMs: 1000 }, { ...DEFAULTS }, "test-key");
+  assert.equal(changing.reason, "page_not_ready");
+  assert.equal(changing.readiness!.stable, false);
+  assert.equal(calls(), 0);
+});
+
+test("DONE is discarded when a component changes while Jev is deciding", async t => {
+  const origin = await startPage(t, (_request, response) => response.end("<main>Old catalog state</main>"));
+  const sessions: BrowserSessions = new Map();
+  const judged: string[] = [];
+  chooser(t, body => { judged.push(body.state.current!.text); return "DONE"; });
+  const scriptedFetch = globalThis.fetch;
+  let changed = false;
+  t.mock.method(globalThis, "fetch", async (...args: Parameters<typeof fetch>) => {
+    const response = await scriptedFetch(...args);
+    if (!changed) {
+      changed = true;
+      await [...sessions.values()][0].page.evaluate(() => {
+        document.querySelector("main")!.setAttribute("aria-busy", "true");
+        setTimeout(() => { document.querySelector("main")!.innerHTML = "Updated catalog state"; document.querySelector("main")!.removeAttribute("aria-busy"); }, 1200);
+      });
+    }
+    return response;
+  });
+  const result = await browseWeb({ url: `${origin}/`, goal: "Read the current catalog" }, { ...DEFAULTS }, "test-key", undefined, sessions);
+  assert.equal(result.status, "done_unverified");
+  assert.deepEqual(judged, ["Old catalog state", "Updated catalog state"]);
+  assert.equal(result.trace[0].action, "reobserve");
+  assert.equal(result.steps, 0);
+});
+
+test("explicit readiness selectors wait for hydration and report missing components", async t => {
+  const origin = await startPage(t, (_request, response) => response.end(`<main><button>Open details</button><span id="ready" hidden>Controls hydrated</span></main><script>
+    setTimeout(()=>{document.querySelector('button').onclick=()=>document.querySelector('main').append('Hydrated action succeeded');document.querySelector('#ready').hidden=false;},1200);
+  </script>`));
+  const judged: string[] = [];
+  chooser(t, body => { judged.push(body.state.current!.text); return find(body, "click", "Open details"); });
+  const ready = await browseWeb({ url: `${origin}/`, goal: "Open details", readySelectors: ["#ready"], expectText: "Hydrated action succeeded" }, { ...DEFAULTS }, "test-key");
+  assert.equal(ready.status, "verified");
+  assert.equal(ready.steps, 1);
+  assert.match(judged[0], /Controls hydrated/);
+  const missing = await browseWeb({ url: `${origin}/`, goal: "Read a missing component", readySelectors: ["#missing-component"], readyTimeoutMs: 1000 }, { ...DEFAULTS }, "test-key");
+  assert.equal(missing.reason, "page_not_ready");
+  assert.deepEqual(missing.readiness!.missingSelectors, ["#missing-component"]);
+  assert.equal(judged.length, 1);
+});
+
+test("loading indicators in visible frames and open shadow roots delay the first judgment", async t => {
+  const origin = await startPage(t, (request, response) => response.end(request.url === "/frame"
+    ? '<main aria-busy="true">Loading frame</main><script>setTimeout(()=>{document.querySelector("main").innerHTML="Frame loaded";document.querySelector("main").removeAttribute("aria-busy")},1200)</script>'
+    : `<main><div id="host"></div><iframe src="/frame"></iframe></main><script>
+      const root=document.querySelector('#host').attachShadow({mode:'open'});root.innerHTML='<div class="skeleton">Loading shadow</div>';setTimeout(()=>root.innerHTML='<p>Shadow loaded</p>',1200);
+    </script>`));
+  const judged: string[] = [];
+  chooser(t, body => { judged.push(body.state.current!.text); return "DONE"; });
+  const result = await browseWeb({ url: `${origin}/`, goal: "Read both components" }, { ...DEFAULTS }, "test-key");
+  assert.equal(result.status, "done_unverified");
+  assert.equal(judged.length, 1);
+  assert.match(judged[0], /Shadow loaded/);
+  assert.match(judged[0], /Frame loaded/);
+});
