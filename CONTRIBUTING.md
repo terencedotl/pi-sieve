@@ -165,4 +165,4 @@ generated commit/PR links may supplement it. See the official
 and [generated notes documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes).
 This process publishes GitHub source and notes only; it does not publish to npm
 or start live benchmarks. Benchmark methods and sanitized results remain in
-[Pi Sieve Bench](https://github.com/yoonshilee/pi-sieve-bench).
+[Pi Sieve Bench](https://github.com/terencedotl/pi-sieve-bench).
