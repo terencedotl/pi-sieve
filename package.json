@@ -1,13 +1,13 @@
 {
   "name": "pi-sieve",
   "version": "1.0.0",
-  "description": "Batch observation classification and evidence assessment with Jev for Pi agents.",
+  "description": "On-demand outcome classification, evidence assessment, reference retrieval, and candidate selection with Jev for Pi agents.",
   "type": "module",
   "license": "Apache-2.0",
   "keywords": ["pi-package", "pi-extension", "jev", "context"],
   "engines": { "node": ">=22.19.0" },
   "pi": { "extensions": ["./src/index.ts"] },
-  "files": ["src", "examples", "README.md", "CONTRIBUTING.md", "PRIVACY.md", "LICENSE"],
+  "files": ["src", "examples", "README.md", "README_zh.md", "CONTRIBUTING.md", "PRIVACY.md", "LICENSE"],
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.ts test/*.test.mjs",

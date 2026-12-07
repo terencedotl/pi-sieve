@@ -1,5 +1,7 @@
 # Pi Sieve
 
+English | [简体中文](README_zh.md)
+
 Pi Sieve is a Pi extension that delegates on-demand semantic judgments to Jev:
 classify operation outcomes, assess evidence for a hypothesis, retrieve project
 memories and guides, or select a candidate action. The main model calls Sieve when
@@ -13,7 +15,7 @@ automatically review every command or execute selected actions itself.
 Run in your terminal:
 
 ```sh
-pi install git:github.com/yoonshilee/pi-sieve
+pi install git:github.com/terencedotl/pi-sieve
 pi list
 pi
 ```
@@ -33,13 +35,13 @@ the next enabled Sieve tool call does. See [privacy and credentials](PRIVACY.md#
 To update an unpinned installation, run in your terminal, then `/reload` inside Pi:
 
 ```sh
-pi update git:github.com/yoonshilee/pi-sieve
+pi update git:github.com/terencedotl/pi-sieve
 ```
 
 To uninstall, run in your terminal:
 
 ```sh
-pi remove git:github.com/yoonshilee/pi-sieve
+pi remove git:github.com/terencedotl/pi-sieve
 ```
 
 ## Commands
@@ -301,7 +303,7 @@ label-boundary disagreement and yielding 0/3 strict Jev evidence-run successes.
 These are 12 runs over 48 distinct authored observations, not completed coding
 tasks. The experiment used a 10-second timeout; one Jev call exceeded the 1.5-second
 default. No stable speed or total monetary-cost gain is established. See
-[Pi Sieve Bench](https://github.com/yoonshilee/pi-sieve-bench) for the method,
+[Pi Sieve Bench](https://github.com/terencedotl/pi-sieve-bench) for the method,
 sanitized per-run data, and limitations.
 
 ## More installation options
@@ -309,14 +311,14 @@ sanitized per-run data, and limitations.
 Install only for the current project:
 
 ```sh
-pi install -l git:github.com/yoonshilee/pi-sieve
+pi install -l git:github.com/terencedotl/pi-sieve
 ```
 
 Pin the published version:
 
 ```sh
 sieve_version=v1.0.0
-pi install "git:github.com/yoonshilee/pi-sieve@$sieve_version"
+pi install "git:github.com/terencedotl/pi-sieve@$sieve_version"
 ```
 
 Pinned installs stay on that tag; explicitly install a new tag to advance. Add
@@ -330,7 +332,7 @@ No npm release is available. See [Pi packages](https://pi.dev/docs/latest/packag
 For a local checkout:
 
 ```sh
-git clone https://github.com/yoonshilee/pi-sieve.git
+git clone https://github.com/terencedotl/pi-sieve.git
 cd pi-sieve
 npm ci --ignore-scripts
 pi -e ./src/index.ts
@@ -340,8 +342,8 @@ This loads the extension for one session. Use `pi install .` for a persistent lo
 installation and keep that checkout in place. See [CONTRIBUTING.md](CONTRIBUTING.md)
 for checks, architecture, and release instructions.
 
-[GitHub Releases](https://github.com/yoonshilee/pi-sieve/releases) describe published
-versions; the current release is [v1.0.0](https://github.com/yoonshilee/pi-sieve/releases/tag/v1.0.0).
+[GitHub Releases](https://github.com/terencedotl/pi-sieve/releases) describe published
+versions; the current release is [v1.0.0](https://github.com/terencedotl/pi-sieve/releases/tag/v1.0.0).
 Public tool interfaces, configuration, and commands follow semantic versioning
 within 1.x; model judgments and performance are not correctness or speed guarantees.
 
