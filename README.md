@@ -10,9 +10,9 @@ evidence diagnosis can read approved followup batches for unresolved items insid
 one tool call. Web browsing executes Jev-selected observed controls inside one bounded
 call. Sieve does not automatically review every command or execute selected scoring actions itself.
 
-**Source compatibility:** Pi `>=0.86.1 <2.0.0` and Node **22.19+**. The full suite passes on Pi 0.86.1 and 1.12.0. SDK and package loading tests also cover 0.87.1, 0.99.2, 1.0.0, 1.0.4, 1.1.0, 1.6.0, 1.9.1, and 1.11.0.
+**Compatibility:** Pi `>=0.86.1 <2.0.0` and Node **22.19+**. The full suite passes on Pi 0.86.1 and 1.12.0. SDK and package loading tests also cover 0.87.1, 0.99.2, 1.0.0, 1.0.4, 1.1.0, 1.6.0, 1.9.1, and 1.11.0.
 
-**Version scope:** The published release is [v1.0.0](https://github.com/terencedotl/pi-sieve/releases/tag/v1.0.0). This checkout contains the unreleased 1.3.1 candidate, including bounded evidence diagnosis and browser tools. Use a local checkout to test those features, or [pin the published tag](#more-installation-options) to use the released feature set.
+**Release** [v1.3.1](https://github.com/terencedotl/pi-sieve/releases/tag/v1.3.1) · [Install a pinned version](#more-installation-options)
 
 ## Install and log in
 
@@ -77,11 +77,11 @@ conversation and unrelated tools do not trigger Jev requests.
 
 ### Operate and crawl web pages
 
-Load this checkout with `pi -e ./src/index.ts`, or install its local path and
-`/reload` Pi. Install the pinned Chromium once:
+After installing Sieve, install Chromium once for the optional browser tools. Use the Playwright version pinned by this release.
 
 ```sh
-node node_modules/playwright/cli.js install chromium
+playwright_version=1.58.2
+npx --yes "playwright@$playwright_version" install chromium
 ```
 
 Ask Pi to use `sieve_browse` with a URL and an authorized goal. One call reads the
@@ -211,13 +211,6 @@ Do not make the main model read and recopy material solely to invoke Sieve. Exac
 status fields, exit codes, and arithmetic should be handled with local code.
 
 ### Complete a bounded evidence diagnosis
-
-This addition is available in the local checkout. Until it is released,
-install that checkout in your terminal and then enter `/reload` inside Pi:
-
-```sh
-pi install /path/to/pi-sieve
-```
 
 This read-only workflow combines classification and followup evidence reads in
 one call. An existing collector should produce the batches and plan. Followup
@@ -509,7 +502,7 @@ pi install -l git:github.com/terencedotl/pi-sieve
 Pin the published version:
 
 ```sh
-sieve_version=v1.0.0
+sieve_version=v1.3.1
 pi install "git:github.com/terencedotl/pi-sieve@$sieve_version"
 ```
 
@@ -534,8 +527,7 @@ This loads the extension for one session. Use `pi install .` for a persistent lo
 installation and keep that checkout in place. See [CONTRIBUTING.md](CONTRIBUTING.md)
 for checks, architecture, and release instructions.
 
-[GitHub Releases](https://github.com/terencedotl/pi-sieve/releases) describe published
-versions; the current release is [v1.0.0](https://github.com/terencedotl/pi-sieve/releases/tag/v1.0.0).
+See [GitHub Releases](https://github.com/terencedotl/pi-sieve/releases) for upgrade instructions and version history.
 Public tool interfaces, configuration, and commands follow semantic versioning
 within 1.x; model judgments and performance are not correctness or speed guarantees.
 

@@ -2,11 +2,11 @@
 
 [English](README.md) | 简体中文
 
-Pi Sieve 是一款按需调用 Jev 的 Pi 扩展。主模型在需要时调用 Sieve，对操作结果分类、评估假设的证据、检索项目记忆与指南，或在候选操作中做出选择。Sieve 返回结构化判断或参考资料。日常对话和无关工具调用不会触发 Jev，Sieve 也不会执行所选操作。
+Pi Sieve 是一款按需调用 Jev 的 Pi 扩展。主模型在需要时调用 Sieve，对操作结果分类、评估假设的证据、按需补充诊断证据、检索项目记忆与指南、比较候选操作，或在授权范围内浏览网页。Sieve 返回结构化判断或参考资料。日常对话和无关工具调用不会触发 Jev，Sieve 也不会执行所选操作。
 
-**源码兼容性：** Pi `>=0.86.1 <2.0.0`，Node **22.19 或更新版本**。完整测试已在 Pi 0.86.1 和 1.12.0 上通过。SDK 和安装包加载测试还覆盖 0.87.1、0.99.2、1.0.0、1.0.4、1.1.0、1.6.0、1.9.1 和 1.11.0。
+**兼容性** Pi `>=0.86.1 <2.0.0`，Node **22.19 或更新版本**。完整测试已在 Pi 0.86.1 和 1.12.0 上通过。SDK 和安装包加载测试还覆盖 0.87.1、0.99.2、1.0.0、1.0.4、1.1.0、1.6.0、1.9.1 和 1.11.0。
 
-**版本范围：** 已发布版本为 [v1.0.0](https://github.com/terencedotl/pi-sieve/releases/tag/v1.0.0)。本检出包含尚未发布的 1.3.1 候选版本，可用本地检出试用有限轮次的证据诊断及浏览器工具。只需要已发布的功能时，请[固定到发布标签](#其他安装选项)。
+**发布版本** [v1.3.1](https://github.com/terencedotl/pi-sieve/releases/tag/v1.3.1) · [固定到指定版本](#其他安装选项)
 
 ## 安装与登录
 
@@ -44,7 +44,7 @@ pi remove git:github.com/terencedotl/pi-sieve
 
 | 命令 | 作用 |
 | --- | --- |
-| `/sieve on` | 启用 Jev，用于检查、检索和候选选择。 |
+| `/sieve on` | 启用 Jev，用于诊断、检查、检索、候选选择和浏览。 |
 | `/sieve off` | 停止 Jev 调用。检查返回原始观察，检索使用本地关键词，评分不返回选择。 |
 | `/sieve status` | 查看启用状态、最近操作及原因、计数、耗时、模型和服务报告的 Token 用量。 |
 | `/reload` | 安装或更新后重新加载扩展。 |
@@ -58,12 +58,13 @@ pi remove git:github.com/terencedotl/pi-sieve
 | `sieve_search` | `query` | 相关记忆和指南正文及来源路径。 |
 | `sieve_score` | `context`、`question`、`criteria`、`options`，或 `context`、`profile` | 返回一个选项。服务不可用时不返回选择。 |
 
-### 本地候选版本的工具
+### 证据诊断与网页浏览
 
-安装本地检出后，在 Pi 中输入 `/reload`：
+如果需要浏览器工具，安装 Sieve 后用本版本固定的 Playwright 安装一次 Chromium。
 
 ```sh
-pi install /path/to/pi-sieve
+playwright_version=1.58.2
+npx --yes "playwright@$playwright_version" install chromium
 ```
 
 - `sieve_diagnose` 根据已获准读取的初始观察及最多两个后续批次评估证据。各批次使用相同的目标和稳定的条目 ID，只有仍待核实的条目会再次发送给 Jev。调用结果保留已完成的判断和待补证据。[诊断示例](README.md#complete-a-bounded-evidence-diagnosis)
@@ -126,7 +127,7 @@ pi install /path/to/pi-sieve
 - 检查会向 TypeSafe 发送完整目标和观察正文，只应使用获准上传的资料。
 - 检索会向 TypeSafe 发送主模型编写的查询和候选摘要。所选资料正文送给主模型提供商。
 - 评分会向 TypeSafe 发送提供的上下文及解析后的问题、评分标准和选项。主模型生成的参数可能包含会话信息。
-- 候选版本的诊断会向 TypeSafe 发送评估所需的目标与观察正文。浏览器工具会发送任务目标、有限的页面文本、控件信息及操作记录，页面证据保存在本地 `.pi/sieve/browser-runs/`。可选的保留会话只在独立浏览器的内存中保留 Cookie。[浏览器数据范围](README.md#data-and-credentials)
+- 诊断会向 TypeSafe 发送评估所需的目标与观察正文。浏览器工具会发送任务目标、有限的页面文本、控件信息及操作记录，页面证据保存在本地 `.pi/sieve/browser-runs/`。可选的保留会话只在独立浏览器的内存中保留 Cookie。[浏览器数据范围](README.md#data-and-credentials)
 
 Pi 已保存的 TypeSafe 凭证优先于 `TYPESAFE_API_KEY`。非交互运行时可在启动 Pi 前设置该变量。Sieve 不加载 `.env`。Pi 可在 `auth.json` 中使用密钥管理器命令，也可能以明文存储直接输入的密钥。请勿把凭证放进提示词、示例或项目配置。[Pi 认证文档](https://pi.dev/docs/latest/providers#key-resolution)
 
@@ -155,7 +156,7 @@ pi install -l git:github.com/terencedotl/pi-sieve
 固定到已发布版本：
 
 ```sh
-sieve_version=v1.0.0
+sieve_version=v1.3.1
 pi install "git:github.com/terencedotl/pi-sieve@$sieve_version"
 ```
 
@@ -172,6 +173,6 @@ pi -e ./src/index.ts
 
 上述命令为当前会话加载扩展。通过 `pi install .` 持久安装时需保留本地检出目录。[贡献指南](CONTRIBUTING.md)
 
-当前发布版本为 [v1.0.0](https://github.com/terencedotl/pi-sieve/releases/tag/v1.0.0)。工具接口、配置与命令在 1.x 内遵循语义化版本规范。模型判断、正确率与耗时以实际证据为准。发布详情见 [GitHub Releases](https://github.com/terencedotl/pi-sieve/releases)。
+工具接口、配置与命令在 1.x 内遵循语义化版本规范。模型判断、正确率与耗时以实际证据为准。发布详情见 [GitHub Releases](https://github.com/terencedotl/pi-sieve/releases)。
 
 项目采用 [Apache-2.0](LICENSE) 许可证，由独立维护者开发。
