@@ -10,7 +10,7 @@ evidence diagnosis can read approved followup batches for unresolved items insid
 one tool call. Web browsing executes Jev-selected observed controls inside one bounded
 call. Sieve does not automatically review every command or execute selected scoring actions itself.
 
-**Compatibility:** Pi **0.86.1** (`>=0.86.1 <0.87.0`), Node **22.19+**.
+**Source compatibility:** Pi `>=0.86.1 <2.0.0` and Node **22.19+**. The full suite passes on Pi 0.86.1 and 1.12.0. SDK and package loading tests also cover 0.87.1, 0.99.2, 1.0.0, 1.0.4, 1.1.0, 1.6.0, 1.9.1, and 1.11.0.
 
 **Version scope:** The published release is [v1.0.0](https://github.com/terencedotl/pi-sieve/releases/tag/v1.0.0). This checkout contains the unreleased 1.3.1 candidate, including bounded evidence diagnosis and browser tools. Use a local checkout to test those features, or [pin the published tag](#more-installation-options) to use the released feature set.
 

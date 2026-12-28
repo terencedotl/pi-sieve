@@ -378,18 +378,24 @@ test("off cancels an in-flight search without returning stale bodies or raw erro
 
 test("abort cancels retrieval and a new instruction can use the same tool", async (t) => {
   const fixture = await setup(t);
+  let aborted = false;
   let started!: () => void;
   const ready = new Promise<void>((resolve) => { started = resolve; });
   const mock = t.mock.method(globalThis, "fetch", (_url: unknown, options: RequestInit) => new Promise((_resolve, reject) => {
     started();
-    options.signal?.addEventListener("abort", () => reject(new Error("PRIVATE_ABORT")), { once: true });
+    options.signal?.addEventListener("abort", () => {
+      aborted = true;
+      reject(new Error("PRIVATE_ABORT"));
+    }, { once: true });
   }));
   retrieve(fixture.faux);
   const running = fixture.session.prompt("Find payment retry rules");
   await ready;
   await fixture.session.abort();
   await running;
-  assert.deepEqual(fixture.errors.splice(0), ["This operation was aborted"]);
+  assert.equal(aborted, true);
+  // Older Pi versions also surface the cancellation as an assistant error.
+  if (fixture.errors.length) assert.deepEqual(fixture.errors.splice(0), ["This operation was aborted"]);
   mock.mock.restore();
   assert(!JSON.stringify(fixture.session.messages).includes("PRIVATE_MEMORY_BODY"));
   retrieve(fixture.faux);

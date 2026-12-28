@@ -19,7 +19,7 @@
     "eval": "node scripts/evaluate.ts"
   },
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": ">=0.86.1 <0.87.0",
+    "@earendil-works/pi-coding-agent": ">=0.86.1 <2.0.0",
     "typebox": "^1.3.27"
   },
   "dependencies": { "playwright": "1.58.2" },

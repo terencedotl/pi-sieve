@@ -73,7 +73,9 @@ export function run(args = process.argv.slice(2)) {
     }
   } else if (args.includes("--package")) {
     const packs = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
-    for (const file of packs[0].files) {
+    // npm 11 returns an array. npm 12 keys the same entries by package name.
+    const [pack] = Object.values(packs);
+    for (const file of pack.files) {
       if (!/^(?:src\/|examples\/|(?:package\.json|README(?:_zh)?\.md|CONTRIBUTING\.md|PRIVACY\.md|LICENSE)$)/.test(file.path)) failures.add("package-allowlist");
       check(file.path, readFileSync(file.path, "utf8"));
     }

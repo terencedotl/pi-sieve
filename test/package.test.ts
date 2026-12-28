@@ -9,8 +9,9 @@ import { DefaultResourceLoader, SettingsManager } from "@earendil-works/pi-codin
 test("the packed package loads through Pi's extension loader", async (t) => {
   const cwd = await mkdtemp(join(tmpdir(), "sieve-package-"));
   t.after(() => rm(cwd, { recursive: true, force: true }));
-  const pack = JSON.parse(execFileSync("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", cwd], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
-  execFileSync("tar", ["-xzf", join(cwd, pack[0].filename), "-C", cwd]);
+  const packs = JSON.parse(execFileSync("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", cwd], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+  const [pack] = Object.values<{ filename: string }>(packs);
+  execFileSync("tar", ["-xzf", join(cwd, pack.filename), "-C", cwd]);
   const agentDir = join(cwd, "agent");
   await mkdir(agentDir);
   const loader = new DefaultResourceLoader({ cwd, agentDir,
